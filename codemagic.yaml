@@ -1,0 +1,23 @@
+workflows:
+  skydive-wireguard-unsigned:
+    name: Skydive WireGuard unsigned iPhone build
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: "27.0"
+    scripts:
+      - name: Prepare build tools
+        script: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          command -v rg >/dev/null || brew install ripgrep
+          if ! command -v rustup >/dev/null; then
+            curl --fail --silent --show-error https://sh.rustup.rs --output /tmp/skydive-rustup-init.sh
+            sh /tmp/skydive-rustup-init.sh -y --profile minimal --no-modify-path
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          echo "PATH=$PATH" >> "$CM_ENV"
+      - name: Compile and package Skydive
+        script: bash Scripts/build-macos.sh
+    artifacts:
+      - .build/cell-use-demo-unsigned.ipa
