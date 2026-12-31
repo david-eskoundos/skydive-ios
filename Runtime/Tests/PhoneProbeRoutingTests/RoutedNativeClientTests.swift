@@ -68,18 +68,22 @@ private func inertSession() -> NativeSession {
     #expect(advertised.service.endpoint.port == original.service.endpoint.port)
 }
 
-@Test func discoveryAndSessionUseTheSameVPNRoute() async throws {
+@Test(arguments: [ConnectionRoute.Mode.localVPN, .vpnAdvertisedPort])
+func discoveryAndSessionUseTheSameVPNRoute(mode: ConnectionRoute.Mode) async throws {
     let calls = Calls()
-    let diagnostics = RouteDiagnostics(mode: .localVPN)
+    let diagnostics = RouteDiagnostics(mode: mode)
     let client = RoutedNativeClient.wrap(stub(calls),
-        route: try ConnectionRoute(mode: .localVPN, peer: "10.7.0.1"), diagnostics: diagnostics, check: { _ in .tunnel })
+        route: try ConnectionRoute(mode: mode, peer: "10.7.0.1"), diagnostics: diagnostics, check: { _ in .tunnel })
     let request = try fixture()
     try await client.verifyRemotePairing(request)
     let session = try await client.makeRemoteSession(request)
     try await session.cancel()
     let captured = await calls.requests
     #expect(captured.count == 2)
-    #expect(captured.allSatisfy { $0.service.endpoint.address == Data([10, 7, 0, 1]) && $0.service.endpoint.port == 49152 })
+    let expectedPort: UInt16 = mode == .localVPN ? 49152 : request.service.endpoint.port
+    #expect(captured.allSatisfy {
+        $0.service.endpoint.address == Data([10, 7, 0, 1]) && $0.service.endpoint.port == expectedPort
+    })
     let snapshot = await diagnostics.snapshot()
     #expect(snapshot.verificationSuccesses == 1)
     #expect(snapshot.verificationAttempts == 1)

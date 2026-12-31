@@ -325,6 +325,7 @@ struct PhoneSetup: View {
         let routeFailure = route.events.last { $0.outcome == "failed" }?.code ?? "none recorded"
         connectionCheck = """
             Route: \(route.path.rawValue)
+            Port selection: \(route.mode == .vpnAdvertisedPort ? "advertised" : "fixed")
             Paired device reachable: \(reachable ? "yes" : "no")
             Pair verifications: \(route.verificationSuccesses)/\(route.verificationAttempts)
             Session open: \(model.hasSession ? "yes" : "no")

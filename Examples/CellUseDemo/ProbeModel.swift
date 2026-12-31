@@ -316,7 +316,11 @@ final class ProbeModel {
 
     func prepare() async {
         guard !initialized else { return }
+        #if EXTERNAL_TUNNEL
+        routeMode = .vpnAdvertisedPort
+        #else
         routeMode = .localVPN
+        #endif
         vpnPeer = TunnelConfiguration.standard.deviceAddress
         await configureClient()
     }
