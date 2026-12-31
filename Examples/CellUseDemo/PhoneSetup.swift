@@ -17,6 +17,7 @@ struct PhoneSetup: View {
     @State private var tools = false
     #if EXTERNAL_TUNNEL
     @State private var tunnelFile: URL?
+    @State private var connectionCheck = ""
     #endif
 
     enum Stage {
@@ -191,7 +192,13 @@ struct PhoneSetup: View {
                 item("hand.tap.fill","Touch controls ready","Return to Skydive during a live session to stop it.")
             }.card()
         #if EXTERNAL_TUNNEL
-        case .failed: exportButton
+        case .failed:
+            exportButton
+            if !connectionCheck.isEmpty {
+                Text(verbatim: connectionCheck)
+                    .font(.footnote.monospaced())
+                    .textSelection(.enabled)
+            }
         #endif
         default: EmptyView()
         }
@@ -246,6 +253,9 @@ struct PhoneSetup: View {
         stage = .starting
         openSettings = false
         retryPair = false
+        #if EXTERNAL_TUNNEL
+        connectionCheck = ""
+        #endif
         work = Task {
             if model.hasSession || model.agentRun != nil || model.initialized { await model.stop() }
             guard !Task.isCancelled else { return }
@@ -307,6 +317,21 @@ struct PhoneSetup: View {
         } catch {
             guard !Task.isCancelled else { return }
         }
+        #if EXTERNAL_TUNNEL
+        await model.refreshRouteDiagnostics()
+        guard !Task.isCancelled else { return }
+        let route = model.routeSnapshot
+        let reachable = model.devices.contains { $0.id == selected.id && $0.reachability == .reachable }
+        let routeFailure = route.events.last { $0.outcome == "failed" }?.code ?? "none recorded"
+        connectionCheck = """
+            Route: \(route.path.rawValue)
+            Paired device reachable: \(reachable ? "yes" : "no")
+            Pair verifications: \(route.verificationSuccesses)/\(route.verificationAttempts)
+            Session open: \(model.hasSession ? "yes" : "no")
+            Screen frames: \(model.receivedFrameCount)
+            Transport failure: \(routeFailure)
+            """
+        #endif
         if model.hasSession || model.connecting { await model.stop() }
         guard !Task.isCancelled else { return }
         explain("Skydive couldn’t reach this iPhone. Keep Wi-Fi on, unlock your phone and check Local Network in Skydive’s settings.",settings:true)
